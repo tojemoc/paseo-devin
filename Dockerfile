@@ -3,6 +3,13 @@ FROM ${BASE_IMAGE}
 
 USER root
 
+# Put paseo in a group matching the host's docker gid so the mounted socket
+# stays accessible after the entrypoint drops privileges (group_add in
+# compose doesn't survive the drop). 102 is the host's docker gid.
+# Runs before any apt install so packages (dbus via chromium) can't take it.
+ARG DOCKER_GID=102
+RUN groupadd -g ${DOCKER_GID} dockerhost && usermod -aG dockerhost paseo
+
 # Devin CLI. The installer puts the binary in $HOME/.local/bin, which is
 # /root/.local/bin during the build. The `paseo` user can't use that, so we
 # copy it to /usr/local/bin. The `|| true` is deliberate: the installer can
@@ -50,9 +57,11 @@ RUN set -eux; \
         git-lfs \
         unzip zip less file patch sqlite3 rsync tree nano \
         iproute2 iputils-ping dnsutils lsof \
-        tmux gettext-base; \
+        tmux gettext-base \
+        chromium fonts-liberation; \
     rm -rf /var/lib/apt/lists/*; \
-    docker --version; docker compose version
+    docker --version; docker compose version; \
+    chromium --headless --no-sandbox --disable-gpu --dump-dom about:blank >/dev/null
 
 # fd-find ships as `fdfind` on Debian; agents expect `fd`.
 RUN ln -s "$(command -v fdfind)" /usr/local/bin/fd
@@ -63,12 +72,6 @@ RUN corepack enable; \
     curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh; \
     curl -fsSL https://cli.coderabbit.ai/install.sh | env CODERABBIT_INSTALL_DIR=/usr/local/bin CR_CLI_SKIP_LOGIN=1 sh; \
     uv --version; coderabbit --version
-
-# Put paseo in a group matching the host's docker gid so the mounted socket
-# stays accessible after the entrypoint drops privileges (group_add in
-# compose doesn't survive the drop). 102 is the host's docker gid.
-ARG DOCKER_GID=102
-RUN groupadd -g ${DOCKER_GID} dockerhost && usermod -aG dockerhost paseo
 
 # Leave the user as root: the base entrypoint prepares the volumes, then
 # drops the daemon and the agents it launches to the `paseo` user.
