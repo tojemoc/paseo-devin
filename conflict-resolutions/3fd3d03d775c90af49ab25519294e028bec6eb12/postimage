@@ -1,5 +1,5 @@
 import { requestTerminalAutofocus } from "./terminal-autofocus";
-import { getUploadMaxBytes } from "@/attachments/upload-limit";
+import { FileUploadTooLargeError, getUploadMaxBytes } from "@/attachments/upload-limit";
 import { TerminalFind, type TerminalPaneFindHandle } from "@/terminal/find";
 import type { TerminalCharacterWidths } from "@/terminal/character-widths";
 import { Alert } from "@/components/ui/alert";
@@ -1004,7 +1004,16 @@ function TerminalPaneLive({
       return;
     }
     const maxUploadBytes = getUploadMaxBytes(client);
-    filePastes.add(read(maxUploadBytes), {
+    const hostMaxBytes = uploadLimitRef.current;
+    const hostLimitApplies =
+      hostMaxBytes !== null && (maxUploadBytes === null || hostMaxBytes < maxUploadBytes);
+    const file = read(hostLimitApplies ? hostMaxBytes : maxUploadBytes).catch((error: unknown) => {
+      if (hostLimitApplies && error instanceof FileUploadTooLargeError) {
+        throw new TerminalFileTooLargeError(error.fileName, hostMaxBytes);
+      }
+      throw error;
+    });
+    filePastes.add(file, {
       maxUploadBytes,
       upload: async (upload) => {
         if (!client || !canPaste) {
