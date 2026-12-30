@@ -30,6 +30,12 @@ RUN set -eux; \
     npm cache clean --force; \
     claude --version
 
+# OpenAI Codex CLI, also via npm for the same PATH-on-paseo reasons.
+RUN set -eux; \
+    npm install -g @openai/codex; \
+    npm cache clean --force; \
+    codex --version
+
 # GitHub CLI.
 ARG GH_VERSION=2.104.0
 RUN set -eux; \
