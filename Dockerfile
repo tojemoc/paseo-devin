@@ -15,6 +15,20 @@ RUN set -eux; \
     install -m 0755 "$(readlink -f "$bin")" /usr/local/bin/devin; \
     devin --version
 
+# Claude Code CLI. Installed globally via npm (Node is already in the base
+# image, as the corepack step below relies on), so the binary lands on PATH
+# for the `paseo` user too.
+RUN set -eux; \
+    npm install -g @anthropic-ai/claude-code; \
+    npm cache clean --force; \
+    claude --version
+
+# OpenAI Codex CLI, also via npm for the same PATH-on-paseo reasons.
+RUN set -eux; \
+    npm install -g @openai/codex; \
+    npm cache clean --force; \
+    codex --version
+
 # GitHub CLI.
 ARG GH_VERSION=2.104.0
 RUN set -eux; \
